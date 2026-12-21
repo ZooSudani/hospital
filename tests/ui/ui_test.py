@@ -3,6 +3,21 @@ import json, urllib.request, sys
 from datetime import date, datetime, timedelta, timezone
 from playwright.sync_api import sync_playwright
 
+import os
+PROFILES = {
+    "default": dict(viewport={"width": 390, "height": 844}, device_scale_factor=2),
+    "phone-small": dict(viewport={"width": 320, "height": 568}, device_scale_factor=2, is_mobile=True, has_touch=True),   # آيفون SE وأجهزة أندرويد الصغيرة
+    "android": dict(viewport={"width": 360, "height": 740}, device_scale_factor=2, is_mobile=True, has_touch=True),
+    "iphone": dict(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True),
+    "tablet": dict(viewport={"width": 768, "height": 1024}, device_scale_factor=2, is_mobile=True, has_touch=True),
+    "laptop": dict(viewport={"width": 1366, "height": 768}, device_scale_factor=1),
+    "desktop": dict(viewport={"width": 1920, "height": 1080}, device_scale_factor=1),
+}
+DEVICE = os.environ.get("DEVICE", "default")
+PROFILE = PROFILES[DEVICE]
+VW, VH = PROFILE["viewport"]["width"], PROFILE["viewport"]["height"]
+TOUCH = PROFILE.get("has_touch", False)
+
 def khartoum_now(): return datetime.now(timezone.utc) + timedelta(hours=2)   # توقيت الخرطوم UTC+2
 def kd(offset=0): return (khartoum_now().date() + timedelta(days=offset)).isoformat()
 WEEKDAYS_AR = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']   # بترتيب date.weekday()
@@ -64,6 +79,8 @@ def pay_modal(page, amount, method="cash", ref=None):
     page.click("#pay-ok")
     page.locator("#pay-modal").wait_for(state="hidden")
 
+OVER = []
+
 def visible(page):
     # الأقسام الظاهرة عبر كل التبويبات المتاحة (قسم واحد يُعرض في كل مرة)، ثم نعود للتبويب الذي كنا فيه
     keys = tabs(page)
@@ -72,17 +89,34 @@ def visible(page):
     start = active_tab(page); found = set()
     for key in keys:
         go(page, key)
+        OVER.append(page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth"))   # أسماء طويلة بلا فواصل لا توسّع الصفحة
         found |= {k for k, sel in SECTIONS.items() if page.is_visible(sel)}
     go(page, start)
     return found
 
+def layout_checks(page, who):
+    # لا تمرير أفقي، وشريط التنقل في مكانه الصحيح لكل مقاس، والأزرار قابلة للمس على الأجهزة اللمسية
+    over = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    check(f"[{DEVICE}] {who}: لا تجاوز أفقي للشاشة", over <= 1)
+    if page.is_visible("#tabs"):
+        box = page.locator("#tabs").bounding_box(); main_box = page.locator("main").bounding_box()
+        if VW >= 1024:
+            check(f"[{DEVICE}] {who}: قائمة جانبية على اليمين بارتفاع الشاشة", abs(box["x"] + box["width"] - VW) <= 2 and box["height"] >= VH - 2 and main_box["x"] + main_box["width"] <= box["x"] + 1)
+        else:
+            check(f"[{DEVICE}] {who}: شريط تنقل سفلي بعرض الشاشة", abs(box["y"] + box["height"] - VH) <= 2 and abs(box["width"] - VW) <= 2)
+    if TOUCH:
+        hs = page.eval_on_selector_all("button.mini", "els => els.filter(e => e.offsetParent !== null).map(e => e.getBoundingClientRect().height)")
+        if hs:
+            check(f"[{DEVICE}] {who}: أزرار الجدول بحجم مناسب للمس (36 بكسل فأكثر)", min(hs) >= 36)
+
 def login(page, slug, email, password):
     page.goto(BASE); page.fill("#slug", slug); page.fill("#email", email); page.fill("#password", password)
     page.click("#do-login"); page.wait_for_selector("#logout:not([hidden])"); page.wait_for_timeout(300)
+    layout_checks(page, email.split("@")[0])
 
 with sync_playwright() as p:
     b = p.chromium.launch()
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, locale="ar")
+    ctx = b.new_context(locale="ar", **PROFILE)
     page = ctx.new_page()
     errors = []; page.on("pageerror", lambda e: errors.append(str(e)))
     csp_msgs = []; page.on("console", lambda m: csp_msgs.append(m.text) if "Content Security Policy" in m.text or "Refused to" in m.text else None)
@@ -199,7 +233,7 @@ with sync_playwright() as p:
     check("جدول المواعيد يسبق نموذج الحجز", first_row_top < form_top)
     page.click("#s-appts [data-jump=a-form]"); page.wait_for_timeout(900)
     jumped = page.evaluate("() => Math.round(document.getElementById('a-form').getBoundingClientRect().top)")
-    check("زر «+ حجز موعد جديد» يقفز إلى النموذج", 0 <= jumped < 300)
+    check("زر «+ حجز موعد جديد» يقفز إلى النموذج", -5 <= jumped <= VH)
     page.evaluate("() => window.scrollTo(0, 0)")
     check("الاستقبال: مرضى ونموذج ومواعيد وحجز بلا موظفين", visible(page) == {"patients", "p-form", "appts", "a-form", "account"})
     page.wait_for_selector("#a-patient option:nth-child(2)", state="attached")
@@ -438,6 +472,7 @@ with sync_playwright() as p:
     check("لا انتهاكات CSP غير المقصودة (ما عدا حقن الاختبار)", len([m for m in csp_msgs if "inline script" not in m.lower()]) == 0)
     b.close()
 
+check(f"[{DEVICE}] لا تجاوز أفقي في أي تبويب زرناه (حتى مع اسم مريض طويل بلا فواصل)", OVER and max(OVER) <= 1)
 failed = [n for n, ok in results if not ok]
 print("\nالنتيجة:", "نجحت كل الفحوص" if not failed else f"فشل: {failed}")
 sys.exit(1 if failed else 0)
