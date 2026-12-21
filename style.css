@@ -1,7 +1,8 @@
 :root { --ink:#1f2933; --muted:#5b6b7f; --line:#cbd5e1; --navy:#1b3556; --teal:#1f7a8c; --bg:#f6f8fa; --bad:#b42318; --ok:#067647; }
 * { box-sizing: border-box; }
-body { margin:0; font-family: -apple-system, "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif; color:var(--ink); background:var(--bg); line-height:1.7; }
-header { background:var(--navy); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Tahoma, "Noto Naskh Arabic", "Noto Sans Arabic", Arial, sans-serif; color:var(--ink); background:var(--bg); line-height:1.7; }
+header { background:var(--navy); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; }
 header h1 { font-size:17px; margin:0; }
 header small { opacity:.8; display:block; font-size:12px; }
 main { max-width:560px; margin:0 auto; padding:16px; }
@@ -10,13 +11,13 @@ h2 { font-size:15px; margin:0 0 10px; color:var(--navy); }
 label { display:block; font-size:13px; color:var(--muted); margin:8px 0 3px; }
 input, select, textarea { width:100%; font:inherit; padding:10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
 input:focus, select:focus, textarea:focus, button:focus-visible { outline:2px solid var(--teal); outline-offset:1px; }
-button { font:inherit; font-weight:600; background:var(--teal); color:#fff; border:0; border-radius:8px; padding:10px 16px; margin-top:12px; cursor:pointer; }
+button { touch-action:manipulation; font:inherit; font-weight:600; background:var(--teal); color:#fff; border:0; border-radius:8px; padding:10px 16px; margin-top:12px; cursor:pointer; }
 button.ghost { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.5); margin:0; padding:6px 12px; }
 button.line { background:#fff; color:var(--navy); border:1px solid var(--line); }
 table { width:100%; border-collapse:collapse; font-size:14px; margin-top:8px; }
 th, td { text-align:right; padding:8px 6px; border-bottom:1px solid var(--line); }
 th { color:var(--muted); font-weight:600; }
-.row { display:flex; gap:8px; } .row > * { flex:1; min-width:0; }
+.row { display:flex; } .row > * { flex:1; min-width:0; } .row > * + * { margin-inline-start:8px; }
 input[type=date] { min-width:0; -webkit-appearance:none; appearance:none; height:44px; text-align:right; }
 button.mini { margin:0 0 0 4px; padding:4px 10px; font-size:13px; background:#fff; color:var(--navy); border:1px solid var(--line); }
 .off td { color:var(--muted); }
@@ -25,18 +26,19 @@ button.mini { margin:0 0 0 4px; padding:4px 10px; font-size:13px; background:#ff
 .center { text-align:center; }
 .card { border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:10px; background:#fff; }
 .card.off { background:#f3f4f6; }
-.card-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.card-head { display:flex; justify-content:space-between; align-items:center; }
 .badge { font-size:12px; padding:2px 10px; border-radius:20px; }
 .badge.ok { background:#dcfce7; color:#067647; }
 .badge.bad { background:#fee4e2; color:#b42318; }
-.stats { display:flex; gap:12px; flex-wrap:wrap; margin:6px 0; font-size:14px; }
-.actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-.actions .mini { margin:0; }
+.stats { display:flex; flex-wrap:wrap; margin:6px 0; font-size:14px; } .stats > span { margin-inline-end:12px; }
+.actions { display:flex; flex-wrap:wrap; margin:5px -3px 0; }
+.actions > * { margin:3px; }
+.actions .mini { margin:3px; }
 .detail { margin-top:12px; padding-top:10px; border-top:1px dashed var(--line); }
 .detail h3 { font-size:14px; margin:8px 0 4px; color:var(--navy); }
 .detail input, .detail select { margin-top:6px; }
-.perm { display:flex; gap:8px; align-items:flex-start; color:var(--ink); font-size:14px; margin:6px 0; }
-.perm input { width:auto; margin-top:4px; padding:0; }
+.perm { display:flex; align-items:flex-start; color:var(--ink); font-size:14px; margin:6px 0; }
+.perm input { width:auto; margin-top:4px; margin-inline-end:8px; padding:0; }
 .pgroup { margin-top:10px; }
 .pgroup > b { color:var(--navy); font-size:14px; }
 .visit { border-top:1px solid var(--line); padding:10px 0; font-size:14px; }
@@ -67,8 +69,61 @@ button:disabled { opacity:.55; cursor:progress; }
 .chart .bar.sel { fill:var(--teal); }
 .chart .val { fill:var(--ink); }
 .pay-row { border-top:1px solid var(--line); padding:8px 0; font-size:14px; }
-.dsel { display:flex; flex-wrap:wrap; gap:6px; direction:ltr; }
+.dsel { display:flex; flex-wrap:wrap; direction:ltr; margin:0 -3px; }
+.dsel > * { margin:0 3px 6px; }
 .dsel select { flex:1; min-width:0; padding:10px 4px; }
 .dsel .d-day { flex:.75; }
 .dsel .d-year { flex:1.15; }
-.dwk { flex-basis:100%; text-align:center; color:var(--muted); font-size:13px; direction:rtl; }
+.dwk { flex:0 0 calc(100% - 6px); text-align:center; color:var(--muted); font-size:13px; direction:rtl; }
+
+/* ===== لمس الأصابع: أهداف أكبر على الجوال والتابلت ===== */
+@media (pointer: coarse) {
+  button.mini { padding:9px 14px; }
+  input, select, textarea { padding:12px 10px; }
+}
+
+/* ===== شاشات صغيرة جدًا (أجهزة أندرويد الاقتصادية وآيفون SE) ===== */
+@media (max-width: 360px) {
+  main { padding:10px; }
+  section { padding:10px; }
+  header h1 { font-size:15px; }
+  .kpi b { font-size:19px; }
+  #tabs button { font-size:12px; padding:11px 0; }
+}
+
+/* ===== تأثيرات الفأرة (لابتوب وحاسوب مكتبي) ===== */
+@media (hover: hover) {
+  button:not(:disabled):hover { filter:brightness(.93); }
+  #tabs button:hover { background:#f1f5f9; }
+  tbody tr:hover td { background:#f8fafc; }
+}
+
+/* ===== تابلت ولابتوب: عرض أوسع وإشعار في الوسط ===== */
+@media (min-width: 768px) {
+  main { max-width:880px; padding:22px; }
+  section { padding:18px; }
+  .kpis { grid-template-columns:repeat(4, 1fr); }
+  #p-form, #a-form, #inv-form, #st-form, #pf-form, #s-account { max-width:560px; }
+  #msg { left:50%; right:auto; width:520px; margin-left:-260px; }
+}
+
+/* ===== لابتوب وحاسوب مكتبي: قائمة جانبية بدل الشريط السفلي ===== */
+@media (min-width: 1024px) {
+  body.has-tabs { padding-bottom:0; padding-right:230px; }
+  #tabs { top:0; bottom:0; left:auto; right:0; width:230px; flex-direction:column; border-top:0; border-left:1px solid var(--line); padding:0 0 12px; overflow-y:auto; }
+  #tabs::before { content:"نظام إدارة المستشفيات"; display:block; padding:20px 20px 16px; font-weight:700; color:var(--navy); border-bottom:1px solid var(--line); margin-bottom:8px; }
+  #tabs button { flex:none; text-align:right; padding:13px 20px; font-size:15px; border-top:0; border-right:4px solid transparent; }
+  #tabs button.active { border-top-color:transparent; border-right-color:var(--teal); background:#eef6f8; }
+  main { max-width:1000px; }
+  header { padding:14px 28px; }
+  #msg { left:calc(50% - 115px); margin-left:-260px; }
+}
+
+@media (min-width: 1440px) {
+  main { max-width:1120px; }
+}
+
+/* ===== نصوص طويلة بلا فواصل (أسماء، بريد، أرقام عملية) لا توسّع الصفحة على الشاشات الصغيرة ===== */
+main, header { overflow-wrap:anywhere; word-break:break-word; }
+table { width:100%; }
+td, th { min-width:0; }

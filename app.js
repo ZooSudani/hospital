@@ -42,7 +42,7 @@ function ask({ title, text = '', input = null, value = '', okText = 'تأكيد'
 // عند انقطاع الاتصال تُعرض آخر نسخة من القوائم التي حمّلها المستخدم (في sessionStorage فقط، وتُمسح عند الخروج أو إغلاق التبويب)،
 // ويُمنع الحفظ برسالة واضحة. السجل الطبي لا يُخزَّن أبدًا لأنه الأكثر حساسية.
 const CACHEABLE = [/^\/api\/appointments\?/, /^\/api\/patients(\?|$)/, /^\/api\/invoices(\?|$)/, /^\/api\/reports\/summary/, /^\/api\/staff\?role=doctor$/];
-const cacheKey = (path) => `c:${session?.user?.id || '-'}:${path}`;
+const cacheKey = (path) => `c:${(session && session.user && session.user.id) || '-'}:${path}`;
 const isCacheable = (path) => CACHEABLE.some((re) => re.test(path));
 function clearCache() { Object.keys(sessionStorage).filter((k) => k.startsWith('c:')).forEach((k) => sessionStorage.removeItem(k)); }
 function setOfflineBar(text) { const bar = $('offline-bar'); bar.textContent = text || ''; bar.hidden = !text; }
@@ -192,7 +192,7 @@ async function openPermEditor(box, url, afterSave) {
   const checked = new Set(info.effective);
   const grantable = new Set(info.grantable);
   const groups = {};
-  for (const p of info.catalog) (groups[p.group] ||= []).push(p);
+  for (const p of info.catalog) { if (!groups[p.group]) groups[p.group] = []; groups[p.group].push(p); }
   const body = Object.entries(groups).map(([g, list]) => `<div class="pgroup"><b>${esc(g)}</b>${list.map((p) => {
     const isDefault = info.defaults.includes(p.key);
     const toggle = info.editable && (isDefault || grantable.has(p.key)); // سحب ما يملكه الدور مسموح دائمًا، ومنح الحساسة مقيَّد
@@ -234,7 +234,7 @@ async function loadHealth() {
     box.hidden = false;
     if (h.ok) { box.innerHTML = '<span class="badge ok">قاعدة البيانات سليمة</span> <small>كل ملفات الترحيل مطبّقة</small>'; return; }
     const byFile = {};
-    for (const m of h.missing) (byFile[m.migration] ||= []).push(m.item);
+    for (const m of h.missing) { if (!byFile[m.migration]) byFile[m.migration] = []; byFile[m.migration].push(m.item); }
     box.innerHTML = `<b>ترحيلات ناقصة في قاعدة البيانات <span class="badge bad">${h.missing.length}</span></b>
       <p class="note">شغّل الملفات التالية في D1 Console، فقد تفشل بعض الميزات قبل ذلك:</p>`
       + Object.entries(byFile).map(([f, items]) => `<div class="pay-row"><b dir="ltr">${esc(f)}</b><br><small>${items.map(esc).join('، ')}</small></div>`).join('');
@@ -519,7 +519,7 @@ function askPayment(left) {
     };
     const ok = () => finish({ amount: Number($('pay-amount').value), method: $('pay-method').value, reference: $('pay-ref').value });
     const cancel = () => finish(null);
-    const key = (e) => { if (e.key === 'Escape') cancel(); };
+    const key = (e) => { if (e.key === 'Escape') cancel(); else if (e.key === 'Enter' && e.target.tagName === 'INPUT') ok(); };
     $('pay-ok').addEventListener('click', ok); $('pay-cancel').addEventListener('click', cancel);
     $('pay-method').addEventListener('change', sync); document.addEventListener('keydown', key);
   });
@@ -684,25 +684,25 @@ document.querySelectorAll('.dsel').forEach(buildDateSelect);
 // ===== أوقات الحجز: لا يظهر وقت مضى =====
 const SLOTS = []; for (let h = 7; h < 22; h++) for (const m of [0, 15, 30, 45]) SLOTS.push(`${pad2(h)}:${pad2(m)}`);
 
-function refreshTimes() {
+function refreshTimes(notify) {
   const now = new Date(Date.now() + 2 * 3600 * 1000).toISOString(); // بتوقيت الخرطوم
   const today = now.slice(0, 10), nowTime = now.slice(11, 16);
   const sel = $('a-time'), before = sel.value;
   const isToday = $('a-date').value === today;
   const slots = isToday ? SLOTS.filter((t) => t > nowTime) : SLOTS; // اليوم: ما بعد الآن فقط
   if (isToday && !slots.length) { // انتهت أوقات اليوم: ننقل الحجز إلى الغد
-    setDate('a-date', addDays(today, 1)); say('انتهت أوقات الحجز لهذا اليوم، اخترنا لك الغد', 'ok'); return refreshTimes();
+    setDate('a-date', addDays(today, 1)); if (notify !== false) say('انتهت أوقات الحجز لهذا اليوم، اخترنا لك الغد', 'ok'); return refreshTimes(false);
   }
   sel.innerHTML = slots.map((t) => `<option value="${t}">${t}</option>`).join('');
   sel.value = slots.includes(before) ? before : (slots.includes('09:00') ? '09:00' : slots[0]);
 }
-$('a-date').onchange = refreshTimes;
+$('a-date').onchange = () => refreshTimes();
 setInterval(() => { if ($('a-date').value === todayKhartoum()) refreshTimes(); }, 60000);
 
 function initApptDates() {
   if (!$('a-day').value) setDate('a-day', todayKhartoum());
   if (!$('a-date').value) setDate('a-date', todayKhartoum());
-  refreshTimes();
+  refreshTimes(false); // عند فتح الصفحة لا إشعار؛ الإشعار فقط حين يغيّر المستخدم التاريخ أو ينتهي الوقت أثناء عمله
 }
 
 const patientOption = (p) => `<option value="${esc(p.id)}">${esc(p.full_name)} (ملف ${esc(p.file_no)})</option>`;
@@ -809,6 +809,15 @@ async function loadAudit() {
 
 document.querySelectorAll('[data-jump]').forEach((b) => { b.onclick = () => { const t = $(b.dataset.jump); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); const f = t.querySelector('input'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 400); }; });
 const toList = (id) => $(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+// زر Enter في حقول أي نموذج ينفّذ زره الرئيسي (الحقول النصية فقط؛ مربع الملاحظات والقوائم والبحث تبقى كما هي)
+[['p-form', 'do-patient'], ['a-form', 'do-appt'], ['inv-form', 'do-invoice'], ['st-form', 'do-staff'], ['s-setup', 'do-setup'], ['s-account', 'do-pass']].forEach((pair) => {
+  $(pair[0]).querySelectorAll('input').forEach((el) => {
+    if (el.type === 'hidden' || el.type === 'checkbox' || /-q$/.test(el.id)) return;
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $(pair[1]).click(); } });
+  });
+});
+['t-name', 't-slug', 't-aname', 't-aemail', 't-apass'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('do-tenant').click(); } }));
 
 // زر Enter في حقول الدخول يسجّل الدخول
 ['slug', 'email', 'password'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('do-login').click(); }));
