@@ -1,4 +1,5 @@
 import { fail, json, readJson } from '../../../../lib/http.js';
+import { clientTimeMs } from '../../../../lib/ids.js';
 import { has } from '../../../../lib/permissions.js';
 import { repoFor } from '../../../../lib/repo.js';
 
@@ -25,12 +26,13 @@ export async function onRequestPost({ request, params, env, data }) {
   if (!(await repo.invoices.get(params.id))) return fail(404, 'الفاتورة غير موجودة');
   let done;
   try {
-    done = await repo.invoices.collect(params.id, { amount, method, reference }, data.auth.uid);
+    const ct = clientTimeMs(request);
+    done = await repo.invoices.collect(params.id, { amount, method, reference, offline: request.headers.get('x-offline-queued') === '1', clientTime: ct ? new Date(ct).toISOString().slice(0, 19).replace('T', ' ') : null }, data.auth.uid);
   } catch (e) {
     if (String(e).includes('UNIQUE')) return fail(409, 'رقم العملية هذا مسجّل من قبل في المستشفى');
     throw e;
   }
   if (!done) return fail(409, 'المبلغ يتجاوز المتبقي، أو الفاتورة مغلقة أو ملغاة');
-  await repo.audit.log('invoice.pay', params.id.slice(0, 8), `${method}:${amount}`);
-  return json({ ok: true, payment_id: done.id });
+  await repo.audit.log('invoice.pay', params.id.slice(0, 8), `${method}:${amount}${done.status === 'review' ? ':review' : ''}`);
+  return json({ ok: true, payment_id: done.id, status: done.status, reason: done.reason || null });
 }
