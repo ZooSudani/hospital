@@ -1,8 +1,8 @@
 // عامل الخدمة: يجعل التطبيق قابلًا للتثبيت ويفتح بلا إنترنت.
 // - الواجهة (HTML وJS وCSS): الشبكة أولًا بمهلة قصيرة ثم النسخة المحفوظة، فتصل التحديثات فور توفر الاتصال ويعمل التطبيق عند انقطاعه.
 // - طلبات /api لا تُحفظ هنا أبدًا (بيانات المرضى لا تُخزَّن في ذاكرة المتصفح الدائمة). التعامل مع انقطاع الإنترنت يتم داخل التطبيق.
-const CACHE = 'hms-shell-v1';
-const SHELL = ['/', '/app.js', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
+const CACHE = 'hms-shell-v2';
+const SHELL = ['/', '/app.js', '/vault.js', '/sync.js', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 const SLOW_NETWORK_MS = 4000; // شبكة بطيئة: نعرض المحفوظ بعد 4 ثوانٍ ونكمل التحديث في الخلفية
 
 self.addEventListener('install', (event) => {

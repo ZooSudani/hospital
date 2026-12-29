@@ -15,6 +15,7 @@
 </head>
 <body>
 <div id="offline-bar" role="status" aria-live="polite" hidden></div>
+<div id="sync-bar" role="status" hidden></div>
 <header>
   <div><h1 id="title">نظام إدارة المستشفيات</h1><small id="who">لم تسجل الدخول</small></div>
   <button class="ghost" id="logout" hidden>خروج</button>
@@ -31,6 +32,7 @@
     <label for="password">كلمة المرور</label>
     <input id="password" type="password" autocomplete="current-password" dir="ltr">
     <button id="do-login">تسجيل الدخول</button>
+    <button class="line" id="offline-login" hidden>الدخول بلا إنترنت من هذا الجهاز</button>
   </section>
 
   <section id="s-setup" hidden>
@@ -111,6 +113,7 @@
   </section>
 
   <section id="s-invoices" hidden>
+    <div id="inv-review" class="card" hidden></div>
     <h2 id="inv-list-title">الفواتير</h2>
     <button class="line jump" data-jump="inv-form">+ إصدار فاتورة جديدة</button>
     <table><thead><tr><th>المريض</th><th>المبلغ</th><th></th></tr></thead><tbody id="invoices"></tbody></table>
@@ -145,6 +148,13 @@
       <button id="do-staff">إضافة الموظف</button>
     </div>
   </section>
+  <section id="s-sync" hidden>
+    <h2>العمليات غير المرسلة</h2>
+    <p class="note">تُحفظ هذه العمليات مشفّرة على هذا الجهاز، وتُرسل تلقائيًا عند عودة الإنترنت.</p>
+    <div class="actions"><button class="mini" id="sync-now">إرسال الآن</button><button class="mini" id="sync-all-discard" hidden>تخلَّ عن الكل</button></div>
+    <div id="sync-list"></div>
+  </section>
+
   <section id="s-account" hidden>
     <h2>تغيير كلمة مروري</h2>
     <label for="acc-current">كلمة المرور الحالية</label><input id="acc-current" type="password" autocomplete="current-password" dir="ltr">
@@ -181,6 +191,8 @@
   </div>
 </div>
 
+<script src="/vault.js"></script>
+<script src="/sync.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
