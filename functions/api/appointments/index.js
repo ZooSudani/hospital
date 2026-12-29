@@ -1,10 +1,11 @@
 import { fail, json, readJson } from '../../../lib/http.js';
+import { clientTimeMs, normId } from '../../../lib/ids.js';
 import { has } from '../../../lib/permissions.js';
 import { repoFor } from '../../../lib/repo.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const todayKhartoum = () => new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10); // توقيت السودان UTC+2
-const nowKhartoum = () => new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+const nowKhartoum = (ms = Date.now()) => new Date(ms + 2 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
 const MAX_DAYS_AHEAD = 730;
 
 // يقبل "YYYY-MM-DD HH:MM" أو "YYYY-MM-DDTHH:MM"، ويشترط أن تكون الدقائق 00 أو 15 أو 30 أو 45
@@ -33,15 +34,17 @@ export async function onRequestPost({ request, env, data }) {
   const starts_at = normalizeSlot(b.starts_at);
   if (!starts_at) return fail(400, 'الموعد بصيغة صحيحة، وبدقائق 00 أو 15 أو 30 أو 45');
   // لا حجز في وقت مضى، سواء في السنة أو الشهر أو اليوم أو الساعة أو الدقيقة (المقارنة على الدقيقة كاملة بتوقيت الخرطوم)
-  if (starts_at < nowKhartoum()) return fail(400, 'لا يمكن الحجز في وقت مضى. اختر وقتًا قادمًا');
+  // حجز سُجّل بلا إنترنت يُقاس بوقت جهازه عند التسجيل (إن كان معقولًا)، لا بوقت وصوله، وإلا ضاع حجز صحيح لأن وقته مرّ أثناء الانقطاع
+  const ct = clientTimeMs(request);
+  if (starts_at < nowKhartoum(ct ? Math.min(Date.now(), ct) : Date.now())) return fail(400, 'لا يمكن الحجز في وقت مضى. اختر وقتًا قادمًا');
   const limit = new Date(`${todayKhartoum()}T00:00:00Z`); limit.setUTCDate(limit.getUTCDate() + MAX_DAYS_AHEAD);
   if (starts_at.slice(0, 10) > limit.toISOString().slice(0, 10)) return fail(400, 'الموعد بعيد جدًا. الحد الأقصى سنتان من اليوم');
   const reason = b.reason ? String(b.reason).trim().slice(0, 200) : null;
 
   const repo = repoFor(env, data.auth);
-  const patient = await repo.patients.get(String(b.patient_id || ''));
+  const patient = await repo.patients.get(normId(b.patient_id));
   if (!patient) return fail(400, 'المريض غير موجود');
-  const doctor = await repo.staff.get(String(b.doctor_id || ''));
+  const doctor = await repo.staff.get(normId(b.doctor_id));
   if (!doctor || doctor.role !== 'doctor' || !doctor.active) return fail(400, 'الطبيب غير موجود أو غير فعّال');
 
   try {
