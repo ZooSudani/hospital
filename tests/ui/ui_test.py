@@ -1,5 +1,5 @@
 # اختبار الواجهة في متصفح فعلي بحجم الجوال (390x844): لكل دور ما يخصه فقط
-import json, urllib.request, sys
+import json, urllib.request, urllib.parse, sys
 from datetime import date, datetime, timedelta, timezone
 from playwright.sync_api import sync_playwright
 
@@ -53,7 +53,7 @@ results = []
 def check(name, cond):
     results.append((name, bool(cond))); print(("✔ " if cond else "✘ ") + name)
 
-SECTIONS = {"patients": "#s-patients", "p-form": "#p-form", "appts": "#s-appts", "a-form": "#a-form", "staff": "#s-staff", "audit": "#s-audit", "platform": "#s-platform", "paudit": "#s-paudit", "account": "#s-account", "invoices": "#s-invoices", "inv-form": "#inv-form", "pfile": "#s-pfile", "reports": "#s-reports"}
+SECTIONS = {"patients": "#s-patients", "p-form": "#p-form", "appts": "#s-appts", "a-form": "#a-form", "staff": "#s-staff", "audit": "#s-audit", "platform": "#s-platform", "paudit": "#s-paudit", "account": "#s-account", "invoices": "#s-invoices", "inv-form": "#inv-form", "pfile": "#s-pfile", "reports": "#s-reports", "sync": "#s-sync"}
 
 def tabs(page):
     return page.eval_on_selector_all("#tabs button", "els => els.map(e => e.dataset.tab)")
@@ -136,8 +136,8 @@ with sync_playwright() as p:
     check("ملف التعريف: عربي RTL ومستقل وأيقونات", mf.status == 200 and mj["display"] == "standalone" and mj["dir"] == "rtl" and mj["lang"] == "ar" and len(mj["icons"]) >= 2)
     check("الأيقونات تُخدَّم صورًا", all(page.request.get(BASE + i["src"]).headers.get("content-type") == "image/png" for i in mj["icons"]) and page.request.get(BASE + "/apple-touch-icon.png").status == 200)
     check("عامل الخدمة يعمل", page.evaluate("() => navigator.serviceWorker.ready.then((r) => !!r.active)"))
-    cached = page.evaluate("() => caches.open('hms-shell-v1').then((c) => c.keys()).then((ks) => ks.map((k) => new URL(k.url).pathname))")
-    check("الواجهة محفوظة للعمل دون اتصال", all(x in cached for x in ["/", "/app.js", "/style.css", "/manifest.webmanifest"]))
+    cached = page.evaluate("() => caches.open('hms-shell-v2').then((c) => c.keys()).then((ks) => ks.map((k) => new URL(k.url).pathname))")
+    check("الواجهة محفوظة للعمل دون اتصال", all(x in cached for x in ["/", "/app.js", "/vault.js", "/sync.js", "/style.css", "/manifest.webmanifest"]))
     ctx.set_offline(True); page.reload()
     check("بلا إنترنت: الصفحة تُفتح من النسخة المحفوظة", page.is_visible("#do-login") and "تسجيل الدخول" in page.inner_text("body"))
     page.fill("#slug", "alafia"); page.fill("#email", "rec@alafia.com"); page.fill("#password", "recept1234"); page.click("#do-login")
@@ -227,7 +227,7 @@ with sync_playwright() as p:
     # الاستقبال: بلا موظفين
     page.click("#logout"); t_start = khartoum_now().strftime("%H:%M")
     login(page, "alafia", "rec@alafia.com", "recept1234")
-    check("تبويبات الاستقبال والافتراضي «المواعيد»", tabs(page) == ["appts", "patients", "account"] and active_tab(page) == "appts")
+    check("تبويبات الاستقبال والافتراضي «المواعيد»", tabs(page) == ["appts", "patients", "sync", "account"] and active_tab(page) == "appts")
     first_row_top = page.evaluate("() => Math.round(document.getElementById('appts').getBoundingClientRect().top)")
     form_top = page.evaluate("() => Math.round(document.getElementById('a-form').getBoundingClientRect().top)")
     check("جدول المواعيد يسبق نموذج الحجز", first_row_top < form_top)
@@ -235,7 +235,7 @@ with sync_playwright() as p:
     jumped = page.evaluate("() => Math.round(document.getElementById('a-form').getBoundingClientRect().top)")
     check("زر «+ حجز موعد جديد» يقفز إلى النموذج", -5 <= jumped <= VH)
     page.evaluate("() => window.scrollTo(0, 0)")
-    check("الاستقبال: مرضى ونموذج ومواعيد وحجز بلا موظفين", visible(page) == {"patients", "p-form", "appts", "a-form", "account"})
+    check("الاستقبال: مرضى ونموذج ومواعيد وحجز بلا موظفين", visible(page) == {"patients", "p-form", "appts", "a-form", "sync", "account"})
     page.wait_for_selector("#a-patient option:nth-child(2)", state="attached")
     # التاريخ: لا حقل أصلي مقلوب، وكل الخيارات من اليوم فصاعدًا بلا ماضٍ في أي مستوى
     check("لا حقل تاريخ أصلي (لا عرض مقلوب «312026/10/»)", page.locator("input[type=date]").count() == 0 and page.locator(".dsel").count() == 4)
@@ -332,8 +332,8 @@ with sync_playwright() as p:
 
     # المحاسب: قائمة المرضى فقط
     page.click("#logout"); login(page, "alafia", "acc@alafia.com", "account1234")
-    check("تبويبات المحاسب والافتراضي «الفواتير»", tabs(page) == ["patients", "invoices", "reports", "account"] and active_tab(page) == "invoices")
-    check("المحاسب: قائمة المرضى فقط", visible(page) == {"patients", "invoices", "inv-form", "reports", "account"})
+    check("تبويبات المحاسب والافتراضي «الفواتير»", tabs(page) == ["patients", "invoices", "reports", "sync", "account"] and active_tab(page) == "invoices")
+    check("المحاسب: قائمة المرضى فقط", visible(page) == {"patients", "invoices", "inv-form", "reports", "sync", "account"})
     body = page.inner_text("body")
     check("المحاسب: لا يرى كلمات الحجز أو الموظفين", all(w not in body for w in ["حجز موعد", "إضافة موظف", "تسجيل مريض"]))
     check("المحاسب: نموذج الفواتير وقائمتها", page.is_visible("#inv-form") and page.is_visible("#s-invoices"))
@@ -470,9 +470,163 @@ with sync_playwright() as p:
     page.unroute("**/api/audit")
     check("لا أخطاء جافاسكربت في الصفحة", not errors)
     check("لا انتهاكات CSP غير المقصودة (ما عدا حقن الاختبار)", len([m for m in csp_msgs if "inline script" not in m.lower()]) == 0)
-    b.close()
 
-check(f"[{DEVICE}] لا تجاوز أفقي في أي تبويب زرناه (حتى مع اسم مريض طويل بلا فواصل)", OVER and max(OVER) <= 1)
+    # ================= الكتابة بلا إنترنت: خزنة مشفّرة، طابور، مزامنة، تعارضات =================
+    def raw_vault(pg):
+        return pg.evaluate("""() => new Promise((resolve) => { const r = indexedDB.open('hms-vault'); r.onsuccess = () => { const db = r.result; const t = db.transaction(['meta', 'outbox'], 'readonly'); const m = t.objectStore('meta').getAll(); const o = t.objectStore('outbox').getAll(); t.oncomplete = () => { db.close(); resolve(JSON.stringify({ meta: m.result, outbox: o.result })); }; }; })""")
+    def find_patients(name):
+        return api("/api/patients?q=" + urllib.parse.quote(name), "GET", None, front)[1]["patients"]
+
+    # --- (أ) الاستقبال: تسجيل مريض وحجز له بلا إنترنت ---
+    page.click("#logout") if page.is_visible("#logout") else None
+    login(page, "alafia", "rec@alafia.com", "recept1234")
+    token_now = page.evaluate("() => JSON.parse(sessionStorage.getItem('session')).token")
+    rv = raw_vault(page)
+    check("الخزنة: ملح ومفتاح مغلَّف وجلسة مشفّرة، بلا كلمة مرور ولا توكن نصًا", '"salt"' in rv and '"wrapped"' in rv and "recept1234" not in rv and token_now not in rv and '"data"' in rv)
+    ctx.set_offline(True)
+    go(page, "patients")
+    page.fill("#p-name", "مريض بلا إنترنت"); page.fill("#p-phone", "0944444444"); page.click("#do-patient")
+    page.locator("#msg", has_text="حُفظ المريض على الجهاز").wait_for()
+    page.locator("#patients tr.pending", has_text="مريض بلا إنترنت").wait_for()
+    check("بلا إنترنت: المريض الجديد يظهر في القائمة بعلامة «بانتظار الإرسال»", "بانتظار الإرسال" in page.inner_text("#patients tr.pending"))
+    go(page, "appts")
+    label = page.locator("#a-patient option", has_text="مريض بلا إنترنت").first.inner_text()
+    page.select_option("#a-patient", label=label); page.select_option("#a-doctor", doc_id)
+    set_date(page, "a-date", kd(1)); page.select_option("#a-time", "12:00"); page.fill("#a-reason", "كشف بلا إنترنت")
+    page.click("#do-appt"); page.locator("#msg", has_text="حُفظ الحجز على الجهاز").wait_for()
+    page.locator("#appts tr.pending", has_text="12:00").wait_for()
+    check("بلا إنترنت: الحجز لمريض لم يصل الخادم بعد يظهر في الجدول", "مريض بلا إنترنت" in page.inner_text("#appts tr.pending"))
+    page.click("#do-appt"); page.locator("#msg.err", has_text="محجوز للطبيب").wait_for()
+    check("بلا إنترنت: منع الحجز المكرر محليًا", True)
+    go(page, "sync")
+    check("المزامنة: عمليتان بانتظار الإرسال وشارة العدد على التبويب", page.locator("#sync-list .pay-row").count() == 2 and "2" in page.inner_text("#tabs button[data-tab=sync]"))
+    go(page, "patients")
+    check("شريط «عمليات بانتظار الإرسال» يظهر خارج تبويب المزامنة", page.is_visible("#sync-bar") and "2 عملية" in page.inner_text("#sync-bar"))
+    page.click("#logout"); page.locator("#modal").wait_for(state="visible")
+    check("الخروج ممنوع وفي الجهاز عمليات غير مرسلة", "لا يمكن الخروج" in page.inner_text("#modal-text"))
+    page.click("#modal-ok"); page.locator("#modal").wait_for(state="hidden")
+    check("بعد التنبيه ننتقل إلى تبويب المزامنة والجلسة باقية", active_tab(page) == "sync" and page.is_visible("#tabs"))
+    rv = raw_vault(page)
+    check("العمليات مشفّرة على القرص: لا اسم مريض ولا هاتف نصًا", "مريض بلا إنترنت" not in rv and "0944444444" not in rv and len(json.loads(rv)["outbox"]) == 2)
+
+    # إغلاق التطبيق وإعادة فتحه بلا إنترنت: تبويب جديد بلا جلسة، فيعمل «الدخول بلا إنترنت»
+    page.close()
+    page2 = ctx.new_page(); page2.goto(BASE)
+    page2.locator("#offline-login").wait_for(state="visible")
+    page2.click("#offline-login"); modal(page2, "wrong-pass")
+    page2.locator("#msg.err", has_text="غير صحيحة").wait_for()
+    check("الدخول بلا إنترنت: كلمة مرور خاطئة تُرفض", not page2.is_visible("#tabs"))
+    page2.click("#offline-login"); modal(page2, "recept1234")
+    page2.wait_for_selector("#logout:not([hidden])")
+    check("الدخول بلا إنترنت: الجلسة والعمليات غير المرسلة عادت بعد إغلاق التطبيق", "2" in page2.inner_text("#tabs button[data-tab=sync]"))
+    go(page2, "patients")
+    page2.locator("#patients tr.pending", has_text="مريض بلا إنترنت").wait_for()
+    check("بعد إعادة الفتح بلا إنترنت: القوائم المحفوظة مشفّرة عادت (مرضى الخادم) إلى جانب المعلّق", "محمد آدم" in page2.inner_text("#patients"))
+    go(page2, "appts")
+    check("وقائمة الأطباء عادت للحجز بلا إنترنت", page2.locator("#a-doctor option").count() >= 1)
+
+    # عودة الإنترنت: مزامنة تلقائية بالترتيب، ورقم ملف من الخادم
+    ctx.set_offline(False)
+    page2.locator("#msg", has_text="تمت مزامنة").wait_for(timeout=25000)
+    go(page2, "sync"); page2.locator("#sync-list", has_text="لا توجد عمليات").wait_for()
+    pats = find_patients("مريض بلا إنترنت")
+    check("المزامنة: المريض وصل الخادم مرة واحدة برقم ملف", len(pats) == 1 and pats[0]["file_no"])
+    appts = api(f"/api/appointments?date={kd(1)}", "GET", None, front)[1]["appointments"]
+    check("المزامنة: الحجز وصل مرتبطًا بالمريض الجديد", any(a["patient_name"] == "مريض بلا إنترنت" and a["starts_at"].endswith("12:00") for a in appts))
+    page2.click("#logout"); page2.locator("#s-login").wait_for(state="visible"); page2.wait_for_timeout(300)
+    check("الخروج بعد الإرسال يمسح الخزنة (لا زر دخول بلا إنترنت)", not page2.is_visible("#offline-login") and json.loads(raw_vault(page2))["meta"] == [])
+
+    # --- (ب) ضياع الرد: الخادم أنشأ المريض لكن الجهاز لم يستلم الرد ---
+    login(page2, "alafia", "rec@alafia.com", "recept1234")
+    def lose_response(route):
+        if route.request.method == "POST":
+            route.fetch(); route.abort("failed")
+        else:
+            route.continue_()
+    page2.route("**/api/patients", lose_response)
+    go(page2, "patients"); page2.fill("#p-name", "مريض الرد الضائع"); page2.fill("#p-phone", "0955550000"); page2.click("#do-patient")
+    page2.locator("#msg", has_text="حُفظ المريض على الجهاز").wait_for()
+    check("ضياع الرد: الخادم أنشأ المريض فعلًا والجهاز حفظ العملية", len(find_patients("مريض الرد الضائع")) == 1 and page2.locator("#patients tr.pending").count() == 1)
+    page2.unroute("**/api/patients")
+    go(page2, "sync"); page2.click("#sync-now"); page2.locator("#sync-list", has_text="لا توجد عمليات").wait_for()
+    check("إعادة الإرسال بمفتاح منع التكرار لم تكرّر المريض", len(find_patients("مريض الرد الضائع")) == 1)
+
+    # --- (ج) تعارض حجز عند المزامنة: تفشل العملية ويبقى القرار للمستخدم ---
+    pid_sara = find_patients("سارة عثمان")[0]["id"]
+    ctx.set_offline(True)
+    go(page2, "appts"); page2.select_option("#a-patient", pid_sara); page2.select_option("#a-doctor", doc_id)
+    set_date(page2, "a-date", kd(1)); page2.select_option("#a-time", "15:00"); page2.click("#do-appt")
+    page2.locator("#msg", has_text="حُفظ الحجز على الجهاز").wait_for()
+    api("/api/appointments", "POST", {"patient_id": pid_sara, "doctor_id": doc_id, "starts_at": f"{kd(1)} 15:00"}, front)   # جهاز آخر حجز الوقت نفسه
+    ctx.set_offline(False)
+    go(page2, "sync")
+    page2.locator("#sync-list .bad-row", has_text="محجوز").wait_for(timeout=25000)
+    check("تعارض الحجز عند المزامنة: العملية «فشلت» مع السبب وتبقى للمستخدم", "فشلت" in page2.inner_text("#sync-list") and page2.locator("#sync-list button[data-act=retry]").count() == 1)
+    page2.click("#sync-list button[data-act=discard]"); modal(page2)
+    page2.locator("#sync-list", has_text="لا توجد عمليات").wait_for()
+    check("التخلي عن العملية الفاشلة يفرّغ الطابور", page2.evaluate("() => Sync.count()") == 0)
+
+    # --- (د) المحاسب: فاتورة ودفعات بلا إنترنت، ودفعة تتجاوز المتبقي تذهب «للمراجعة» ---
+    acc_tok = api("/api/auth/login", "POST", {"slug": "alafia", "email": "acc@alafia.com", "password": "Account-new-9915"})[1]["token"]
+    inv1 = api("/api/invoices", "POST", {"patient_id": pid_sara, "total": 5000}, acc_tok)[1]["id"]
+    page2.click("#logout"); page2.locator("#s-login").wait_for(state="visible")
+    login(page2, "alafia", "acc@alafia.com", "Account-new-9915")
+    go(page2, "invoices"); page2.locator("#invoices tr", has_text="0 / 5000").first.wait_for()
+    ctx.set_offline(True)
+    page2.locator("#invoices tr", has_text="0 / 5000").first.locator("button[data-act=collect]").click(); pay_modal(page2, 3000)
+    page2.locator("#msg", has_text="حُفظت الدفعة على الجهاز").wait_for()
+    check("بلا إنترنت: الدفعة المعلّقة تظهر على الفاتورة", "+3000" in page2.inner_text("#invoices"))
+    page2.select_option("#inv-patient", pid_sara); page2.fill("#inv-total", "1200"); page2.click("#do-invoice")
+    page2.locator("#msg", has_text="حُفظت الفاتورة على الجهاز").wait_for()
+    page2.locator("#invoices tr.pending", has_text="1200").first.wait_for()
+    page2.locator("#invoices tr.pending").first.locator("button[data-act=collect]").click(); pay_modal(page2, 500)
+    page2.locator("#invoices tr.pending", has_text="+500").first.wait_for()
+    check("بلا إنترنت: دفعة على فاتورة لم تصل الخادم بعد (تُرسل بعدها بالترتيب)", True)
+    api(f"/api/invoices/{inv1}/pay", "POST", {"amount": 4000, "method": "cash"}, acc_tok)   # جهاز آخر حصّل 4000 فصار المتبقي 1000
+    ctx.set_offline(False)
+    page2.locator("#msg", has_text="للمراجعة").wait_for(timeout=25000)
+    check("المزامنة: الدفعة التي تجاوزت المتبقي حُفظت «للمراجعة» ولم تُرفض", "3 عمليات" in page2.inner_text("#msg"))
+    go(page2, "invoices"); page2.locator("#inv-review").wait_for(state="visible")
+    rt = page2.inner_text("#inv-review")
+    check("لوحة «دفعات للمراجعة»: المبلغ والسبب", "3000" in rt and "يتجاوز المتبقي" in rt)
+    st = api("/api/invoices", "GET", None, acc_tok)[1]["invoices"]
+    check("رصيد الفاتورة لم تمسّه الدفعة التي للمراجعة، والفاتورة الجديدة وصلت ودفعتها طُبّقت", any(i["id"] == inv1 and i["paid"] == 4000 for i in st) and any(i["total"] == 1200 and i["paid"] == 500 for i in st))
+    page2.locator("#inv-review button[data-act=resolve]").click(); modal(page2, "أُعيد المبلغ للمريض")
+    page2.locator("#inv-review").wait_for(state="hidden")
+    check("حسم الدفعة بملاحظة يُخفيها من المراجعة", True)
+
+    # --- (هـ) مستخدم آخر على الجهاز نفسه وعمليات غير مرسلة ---
+    page2.click("#logout"); page2.locator("#s-login").wait_for(state="visible")
+    login(page2, "alafia", "rec@alafia.com", "recept1234")
+    page2.route("**/api/patients", lambda route: route.abort("failed") if route.request.method == "POST" else route.continue_())
+    go(page2, "patients"); page2.fill("#p-name", "معلّق لمستخدم آخر"); page2.fill("#p-phone", "0966660000"); page2.click("#do-patient")
+    page2.locator("#msg", has_text="حُفظ المريض على الجهاز").wait_for()
+    page3 = ctx.new_page(); page3.goto(BASE)
+    page3.fill("#slug", "alafia"); page3.fill("#email", "acc@alafia.com"); page3.fill("#password", "Account-new-9915"); page3.click("#do-login")
+    page3.locator("#modal").wait_for(state="visible")
+    check("مستخدم آخر على الجهاز نفسه: تنبيه بوجود عمليات غير مرسلة لغيره", "معلّق" not in page3.inner_text("#modal-text") and "باسم" in page3.inner_text("#modal-text"))
+    page3.click("#modal-cancel"); page3.locator("#modal").wait_for(state="hidden")
+    page3.locator("#msg.err", has_text="سجّل خروجك").wait_for()
+    check("رفض التخلي: لا يدخل المستخدم الثاني", not page3.is_visible("#tabs"))
+    page3.click("#do-login"); page3.locator("#modal").wait_for(state="visible"); page3.click("#modal-ok")
+    page3.wait_for_selector("#logout:not([hidden])")
+    check("بعد التخلي الصريح: يدخل المستخدم الثاني وتُمسح عمليات الأول", json.loads(raw_vault(page3))["outbox"] == [])
+    page3.close()
+    page2.unroute("**/api/patients")
+    page2.evaluate("() => Sync.discardAll()")   # عمليات المستخدم الأول سقطت بالتخلي في الجهاز الآخر؛ ننظّف ما بقي في ذاكرة هذا التبويب
+
+    # --- (و) كلمة المرور تغيّرت من جهة أخرى: القديمة تفتح والجديدة تُغلِّف ---
+    page2.click("#logout"); page2.locator("#s-login").wait_for(state="visible")
+    login(page2, "alafia", "rec@alafia.com", "recept1234")
+    res = page2.evaluate("""async () => { const u = JSON.parse(sessionStorage.getItem('session')).user; Vault.lock();
+      const state = await Vault.openAfterLogin({ id: u.id, slug: 'alafia', email: 'rec@alafia.com', name: u.name }, 'brand-new-pass');
+      const rec = await Vault.recover('recept1234', 'brand-new-pass').then(() => 'ok', (e) => e.message);
+      const again = await Vault.unlock('brand-new-pass').then(() => 'ok', (e) => e.message);
+      const old = await Vault.unlock('recept1234').then(() => 'ok', (e) => e.message);
+      await Vault.unlock('brand-new-pass'); await Vault.rewrap('recept1234'); return [state, rec, again, old]; }""")
+    check("كلمة مرور غُيّرت من جهة أخرى: الحالة old-password، والاسترداد بالقديمة ينجح، ثم لا تفتح القديمة", res == ["old-password", "ok", "ok", "wrong-password"])
+    b.close()
+    check(f"[{DEVICE}] لا تجاوز أفقي في أي تبويب زرناه (حتى مع اسم مريض طويل بلا فواصل)", OVER and max(OVER) <= 1)
 failed = [n for n, ok in results if not ok]
 print("\nالنتيجة:", "نجحت كل الفحوص" if not failed else f"فشل: {failed}")
 sys.exit(1 if failed else 0)
