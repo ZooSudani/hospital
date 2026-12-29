@@ -17,6 +17,8 @@ import { onRequestPatch as patchInvoice } from '../functions/api/invoices/[id].j
 import { onRequestPost as payInvoice } from '../functions/api/invoices/[id]/pay.js';
 import { onRequestGet as listPayments } from '../functions/api/invoices/[id]/payments.js';
 import { onRequestGet as reportSummary } from '../functions/api/reports/summary.js';
+import { onRequestGet as reviewList } from '../functions/api/payments/review.js';
+import { onRequestPost as resolvePayment } from '../functions/api/payments/[id]/resolve.js';
 import { onRequestGet as listStaff, onRequestPost as addStaff } from '../functions/api/staff/index.js';
 import { onRequestPatch as patchStaff } from '../functions/api/staff/[id].js';
 import { onRequestGet as getPerms, onRequestPut as putPerms } from '../functions/api/staff/[id]/permissions.js';
@@ -100,6 +102,8 @@ const ops = [
 const roles = ['admin', 'doctor', 'reception', 'accountant'];
 const invSeed = (await post(addInvoice, '/api/invoices', { patient_id: p1, total: 900 }, { token: T.accountant })).body.id;
 ops.push(['reports.view', 'reports.view', (t) => call(reportSummary, { token: t })]);
+ops.push(['invoices.read: دفعات للمراجعة', 'invoices.read', (t) => call(reviewList, { token: t })]);
+ops.push(['invoices.collect: حسم دفعة', 'invoices.collect', (t) => post(resolvePayment, '/api/x', { note: 'ملاحظة الحسم' }, { token: t, params: { id: 'nope' } })]);
 ops.push(['invoices.read: دفعات فاتورة', 'invoices.read', (t) => call(listPayments, { token: t, params: { id: invSeed } })]);
 let checks = 0;
 for (const [name, perm, run] of ops) {
