@@ -4,10 +4,14 @@ import { can, fail, json } from '../../../lib/http.js';
 const TABLES = [
   ['tenants', 'shared.sql'], ['users', 'shared.sql'], ['patients', 'shared.sql'], ['appointments', 'shared.sql'],
   ['visits', 'shared.sql'], ['invoices', 'shared.sql'], ['login_attempts', '003_security.sql'],
-  ['audit_log', '003_security.sql'], ['payments', '005_payments.sql'],
+  ['audit_log', '003_security.sql'], ['payments', '005_payments.sql'], ['idempotency', '006_offline.sql'],
 ];
 const INDEXES = [['uq_doctor_slot', '002_appointments.sql'], ['uq_payment_ref', '005_payments.sql']];
-const COLUMNS = [['users', 'token_version', '003_security.sql'], ['users', 'perm_overrides', '004_permissions.sql']];
+const COLUMNS = [
+  ['users', 'token_version', '003_security.sql'], ['users', 'perm_overrides', '004_permissions.sql'],
+  ['payments', 'status', '006_offline.sql'], ['payments', 'review_reason', '006_offline.sql'], ['payments', 'recorded_offline', '006_offline.sql'],
+  ['payments', 'client_time', '006_offline.sql'], ['payments', 'resolved_note', '006_offline.sql'], ['payments', 'resolved_by', '006_offline.sql'], ['payments', 'resolved_at', '006_offline.sql'],
+];
 
 export async function onRequestGet({ env, data }) {
   if (!can(data.auth, 'platform_admin')) return fail(403, 'للمدير العام للمنصة فقط');
