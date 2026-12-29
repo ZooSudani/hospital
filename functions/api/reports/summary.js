@@ -39,6 +39,7 @@ export async function onRequestGet({ request, env, data }) {
     patients: { total: r.patients.total, new_today: r.patients.today },
     appointments: { total: status.done + status.scheduled + status.cancelled + status.no_show, ...status },
     overdue: { count: r.overdueCount.n, items: r.overdueItems.map((a) => ({ id: a.id, starts_at: a.starts_at, patient_name: names ? a.patient_name : null, doctor_name: a.doctor_name })) },
+    review: { count: r.review.n, total: r.review.total },
     series,
   });
 }
